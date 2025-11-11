@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Monitoring Hidroponik</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Menggunakan font Poppins untuk tampilan yang lebih modern */
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f0f4f8; /* Latar belakang abu-abu sangat muda/biru muda */
+        }
+
+        /* Card Metric yang lebih visual */
+        .metric-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f9f9f9 100%);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 10px 20px rgba(0, 0, 0, 0.03);
+            transition: all 0.3s ease;
+            border-left: 5px solid;
+        }
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(12, 175, 12, 0.1);
+        }
+
+        /* Warna border dinamis untuk Card */
+        .card-temp { border-left-color: #ef4444; } /* Merah */
+        .card-hum { border-left-color: #3b82f6; } /* Biru */
+        .card-lux { border-left-color: #f59e0b; } /* Kuning */
+        .card-status { border-left-color: #10b981; } /* Hijau */
+
+        /* Animasi loading sederhana */
+        .loading-dot {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Styling untuk Tabel */
+        .data-table-container {
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-10">
+        <header class="mb-12 border-b border-gray-200 pb-4">
+            <h1 class="text-4xl font-extrabold text-[#059669] flex items-center">
+                <svg class="w-8 h-8 mr-3 text-[#10b981]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c1.657 0 3 .895 3 2s-1.343 2-3 2a3 3 0 100 6l-3.5-3.5a1.5 1.5 0 010-2.12z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 16.5l-3.5-3.5a1.5 1.5 0 010-2.12L12 3"></path></svg>
+                Dashboard Hidroponik IoT
+            </h1>
+            <p class="text-gray-500 mt-1">Status dan metrik lingkungan terkini dari sistem tanam.</p>
+        </header>
+
+        <!-- Bagian Ringkasan Data Utama (Metrics) -->
+        <div id="summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+            
+            <!-- Card Suhu Udara -->
+            <div id="card-suhu" class="metric-card card-temp">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-gray-500 uppercase tracking-wider">Suhu Udara</span>
+                    <svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.727A8 8 0 016.343 5.273v11.454A8 8 0 0117.657 16.727zM6.343 5.273h11.314"></path></svg>
+                </div>
+                <p id="suhu" class="text-5xl font-extrabold mt-3 text-red-600">-- °C</p>
+                <div class="mt-4 pt-2 border-t border-gray-100 flex justify-between items-center">
+                    <p class="text-xs text-gray-400">Target: 25.0 °C</p>
+                    <span id="status-suhu" class="text-xs font-semibold text-gray-600 px-2 py-0.5 rounded-full">Memuat...</span>
+                </div>
+            </div>
+
+            <!-- Card Kelembapan Udara -->
+            <div id="card-hum" class="metric-card card-hum">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-gray-500 uppercase tracking-wider">Kelembapan</span>
+                    <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4 4 0 003 15z"></path></svg>
+                </div>
+                <p id="humidity" class="text-5xl font-extrabold mt-3 text-blue-600">-- %</p>
+                <div class="mt-4 pt-2 border-t border-gray-100 flex justify-between items-center">
+                    <p class="text-xs text-gray-400">Target: 65.0 %</p>
+                    <span id="status-hum" class="text-xs font-semibold text-gray-600 px-2 py-0.5 rounded-full">Memuat...</span>
+                </div>
+            </div>
+
+            <!-- Card Intensitas Cahaya -->
+            <div id="card-lux" class="metric-card card-lux">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-gray-500 uppercase tracking-wider">Intensitas Cahaya</span>
+                    <svg class="w-6 h-6 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                </div>
+                <p id="lux" class="text-5xl font-extrabold mt-3 text-yellow-600">-- Lux</p>
+                <div class="mt-4 pt-2 border-t border-gray-100 flex justify-between items-center">
+                    <p class="text-xs text-gray-400">Target: 9000 Lux</p>
+                    <span id="status-lux" class="text-xs font-semibold text-gray-600 px-2 py-0.5 rounded-full">Memuat...</span>
+                </div>
+            </div>
+            
+            <!-- Card Status Sistem -->
+            <div id="card-status" class="metric-card card-status">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-gray-500 uppercase tracking-wider">Status Sistem</span>
+                    <svg class="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.276a11.956 11.956 0 01-.294-.657c-.179-.174-.383-.342-.601-.497m0 0a1.5 1.5 0 00-2.008-.094c-.097.054-.202.106-.31.157M12 21.002v-3"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 9V5a3 3 0 00-6 0v4m-3 7h12"></path></svg>
+                </div>
+                <p id="system-status" class="text-5xl font-extrabold mt-3 text-green-700">OK</p>
+                <div class="mt-4 pt-2 border-t border-gray-100 flex justify-between items-center">
+                    <p class="text-xs text-gray-400">Update Terakhir:</p>
+                    <span id="last-update" class="text-xs font-semibold text-gray-600">--</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bagian Grafik dan Kontrol -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+            
+            <!-- Grafik Utama -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-xl border border-gray-200">
+                <h2 class="text-xl font-bold mb-4 text-gray-700">📊 Tren Suhu & Kelembapan (10 Data Terbaru)</h2>
+                <div style="height: 350px;">
+                    <canvas id="chartSensor"></canvas>
+                </div>
+            </div>
+            
+            <!-- Kontrol Aksi Cepat & Notifikasi -->
+            <div class="lg:col-span-1">
+                <div class="bg-white p-6 rounded-2xl shadow-xl border border-gray-200 mb-6">
+                    <h2 class="text-xl font-bold mb-4 text-gray-700">⚡ Aksi Cepat</h2>
+                    <button class="w-full mb-3 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 px-4 rounded-xl transition duration-300 shadow-lg shadow-green-200 text-sm">
+                        NYALAKAN LAMPU (Manual)
+                    </button>
+                    <button class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-4 rounded-xl transition duration-300 shadow-lg shadow-blue-200 text-sm">
+                        MULAI IRIGASI (Manual)
+                    </button>
+                </div>
+
+                <div id="notification-area" class="p-5 rounded-2xl border bg-yellow-50 border-yellow-300">
+                    <div class="flex items-start">
+                        <svg class="w-5 h-5 text-yellow-500 mt-1 mr-3" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zm-1 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"></path></svg>
+                        <div>
+                            <p class="text-lg font-bold text-yellow-800">Peringatan Sistem</p>
+                            <p id="current-alert" class="text-sm text-yellow-700 mt-1">Sistem berjalan normal.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Bagian Tabel Data -->
+        <div class="bg-white data-table-container">
+            <h2 class="text-xl font-bold p-6 text-gray-700 border-b border-gray-100">📋 Riwayat Data Sensor</h2>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left">
+                    <thead class="bg-gray-50 text-gray-600 uppercase text-sm">
+                        <tr>
+                            <th class="py-3 px-6">ID</th>
+                            <th class="py-3 px-6">Suhu (°C)</th>
+                            <th class="py-3 px-6">Kelembapan (%)</th>
+                            <th class="py-3 px-6">Lux (Cahaya)</th>
+                            <th class="py-3 px-6">Waktu Pencatatan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-table" class="divide-y divide-gray-100 text-gray-700">
+                        <tr class="text-center"><td colspan="5" class="py-6 text-gray-500">
+                            <span class="loading-dot inline-block w-2 h-2 bg-gray-400 rounded-full mr-1"></span>
+                            <span class="loading-dot inline-block w-2 h-2 bg-gray-400 rounded-full mr-1" style="animation-delay: 0.2s;"></span>
+                            <span class="loading-dot inline-block w-2 h-2 bg-gray-400 rounded-full" style="animation-delay: 0.4s;"></span>
+                            <p class="mt-2">Memuat data sensor...</p>
+                        </td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const suhuElem = document.getElementById('suhu');
+        const humElem = document.getElementById('humidity');
+        const luxElem = document.getElementById('lux');
+        const tableBody = document.getElementById('data-table');
+        const lastUpdateElem = document.getElementById('last-update');
+        const systemStatusElem = document.getElementById('system-status');
+        const currentAlertElem = document.getElementById('current-alert');
+        
+        const statusSuhuElem = document.getElementById('status-suhu');
+        const statusHumElem = document.getElementById('status-hum');
+        const statusLuxElem = document.getElementById('status-lux');
+
+        // Target Values (Simulasi Batas Optimal)
+        const TARGET_TEMP_MAX = 29.0;
+        const TARGET_HUM_MIN = 60.0;
+        const TARGET_LUX_MIN = 8000;
+
+        // --- Chart.js Setup ---
+        const ctx = document.getElementById('chartSensor');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { 
+                        label: 'Suhu (°C)', 
+                        data: [], 
+                        borderColor: '#ef4444', 
+                        backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                        tension: 0.4, 
+                        fill: true,
+                        pointRadius: 3,
+                        pointHoverRadius: 5,
+                    },
+                    { 
+                        label: 'Kelembapan (%)', 
+                        data: [], 
+                        borderColor: '#3b82f6', 
+                        backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                        tension: 0.4, 
+                        fill: true,
+                        pointRadius: 3,
+                        pointHoverRadius: 5,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            font: { family: 'Poppins' }
+                        }
+                    },
+                },
+                scales: { 
+                    y: { 
+                        beginAtZero: false,
+                        grid: { color: 'rgba(0, 0, 0, 0.05)' },
+                        ticks: { font: { family: 'Poppins' } }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { family: 'Poppins' } }
+                    }
+                }
+            }
+        });
+
+        // Helper function to format status badge
+        function getStatusBadge(value, targetMin, targetMax, type) {
+            let status, colorClass, text;
+
+            if (type === 'temp') { // Suhu (Normal = dibawah max)
+                if (value > TARGET_TEMP_MAX) {
+                    status = 'Diatas Batas';
+                    colorClass = 'bg-red-100 text-red-800';
+                } else {
+                    status = 'Optimal';
+                    colorClass = 'bg-green-100 text-green-800';
+                }
+            } else if (type === 'hum') { // Kelembapan (Normal = diatas min)
+                if (value < TARGET_HUM_MIN) {
+                    status = 'Rendah';
+                    colorClass = 'bg-orange-100 text-orange-800';
+                } else {
+                    status = 'Optimal';
+                    colorClass = 'bg-green-100 text-green-800';
+                }
+            } else if (type === 'lux') { // Cahaya (Normal = diatas min)
+                 if (value < TARGET_LUX_MIN) {
+                    status = 'Kurang Cahaya';
+                    colorClass = 'bg-yellow-100 text-yellow-800';
+                } else {
+                    status = 'Cukup';
+                    colorClass = 'bg-green-100 text-green-800';
+                }
+            } else {
+                status = 'Normal';
+                colorClass = 'bg-gray-100 text-gray-800';
+            }
+
+            return { status, colorClass };
+        }
+
+
+        // --- Fungsi Utama untuk Memuat dan Memperbarui Data ---
+        async function loadData() {
+            let data = [];
+            
+            // --- SIMULASI DATA (GANTI DENGAN FETCH API ASLI) ---
+            // Di lingkungan nyata, ganti blok ini dengan:
+            // const res = await fetch('api.php');
+            // const data = await res.json();
+            
+            // Data Dummy - Mensimulasikan 15 data terbaru
+            for (let i = 0; i < 15; i++) {
+                // Menghitung waktu mundur 5 detik per data
+                const now = new Date(Date.now() - (15 - i) * 5000); 
+                data.push({
+                    id: i + 1,
+                    suhu: (25 + Math.random() * 5).toFixed(2), // 25.00 - 30.00
+                    humidity: (55 + Math.random() * 15).toFixed(2), // 55.00 - 70.00
+                    lux: (7500 + Math.random() * 4000).toFixed(2), // 7500 - 11500
+                    timestamp: `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`
+                });
+            }
+            data.reverse(); // Balik urutan agar data terbaru ada di indeks terakhir
+            // --- END SIMULASI DATA ---
+
+
+            if (!data.length) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="py-6 text-gray-500">Tidak ada data sensor yang tersedia.</td></tr>';
+                return;
+            }
+
+            // Data terakhir (terbaru)
+            const latest = data[data.length - 1]; 
+            const latestSuhu = parseFloat(latest.suhu);
+            const latestHum = parseFloat(latest.humidity);
+            const latestLux = parseFloat(latest.lux);
+            const currentTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            // 1. Update ringkasan & status
+            suhuElem.textContent = latestSuhu.toFixed(1) + ' °C';
+            humElem.textContent = latestHum.toFixed(1) + ' %';
+            luxElem.textContent = latestLux.toFixed(0) + ' Lux';
+            lastUpdateElem.textContent = currentTime;
+
+            // Update status badge Suhu
+            let badgeSuhu = getStatusBadge(latestSuhu, null, TARGET_TEMP_MAX, 'temp');
+            statusSuhuElem.textContent = badgeSuhu.status;
+            statusSuhuElem.className = `text-xs font-semibold px-2 py-0.5 rounded-full ${badgeSuhu.colorClass}`;
+
+            // Update status badge Kelembapan
+            let badgeHum = getStatusBadge(latestHum, TARGET_HUM_MIN, null, 'hum');
+            statusHumElem.textContent = badgeHum.status;
+            statusHumElem.className = `text-xs font-semibold px-2 py-0.5 rounded-full ${badgeHum.colorClass}`;
+            
+            // Update status badge Cahaya
+            let badgeLux = getStatusBadge(latestLux, TARGET_LUX_MIN, null, 'lux');
+            statusLuxElem.textContent = badgeLux.status;
+            statusLuxElem.className = `text-xs font-semibold px-2 py-0.5 rounded-full ${badgeLux.colorClass}`;
+
+            // Update status sistem dan notifikasi
+            let alertMessage = 'Sistem berjalan normal.';
+            systemStatusElem.textContent = 'OK';
+            systemStatusElem.className = 'text-5xl font-extrabold mt-3 text-green-700';
+
+            if (latestSuhu > TARGET_TEMP_MAX) {
+                alertMessage = `Suhu tinggi (${latestSuhu.toFixed(1)} °C). Perlu pendingin!`;
+                systemStatusElem.textContent = 'AWAS';
+                systemStatusElem.className = 'text-5xl font-extrabold mt-3 text-red-600';
+            } else if (latestHum < TARGET_HUM_MIN) {
+                alertMessage = `Kelembapan rendah (${latestHum.toFixed(1)} %). Perlu penguapan!`;
+                systemStatusElem.textContent = 'SIAGA';
+                systemStatusElem.className = 'text-5xl font-extrabold mt-3 text-orange-600';
+            } else if (latestLux < TARGET_LUX_MIN) {
+                alertMessage = `Intensitas cahaya rendah (${latestLux.toFixed(0)} Lux). Perlu lampu tambahan!`;
+                systemStatusElem.textContent = 'SIAGA';
+                systemStatusElem.className = 'text-5xl font-extrabold mt-3 text-yellow-600';
+            }
+            currentAlertElem.textContent = alertMessage;
+
+
+            // 2. Update tabel (10 data terbaru, terbaru di atas)
+            const tableData = data.slice(-10).reverse();
+            tableBody.innerHTML = tableData.map((row, index) => {
+                const isLatest = index === 0 ? 'bg-blue-50/50 font-medium' : (index % 2 === 0 ? 'bg-white hover:bg-gray-50' : 'bg-gray-50/50 hover:bg-gray-100');
+                return `
+                    <tr class="transition-colors duration-200 ${isLatest}">
+                        <td class="py-3 px-6">${row.id}</td>
+                        <td class="py-3 px-6">${parseFloat(row.suhu).toFixed(1)}</td>
+                        <td class="py-3 px-6">${parseFloat(row.humidity).toFixed(1)}</td>
+                        <td class="py-3 px-6">${parseFloat(row.lux).toFixed(0)}</td>
+                        <td class="py-3 px-6 text-gray-500">${row.timestamp}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // 3. Update grafik (10 data terbaru, urutan dari terlama ke terbaru)
+            const chartData = data.slice(-10);
+            chart.data.labels = chartData.map(d => d.timestamp);
+            chart.data.datasets[0].data = chartData.map(d => parseFloat(d.suhu));
+            chart.data.datasets[1].data = chartData.map(d => parseFloat(d.humidity));
+            chart.update();
+        }
+
+        // Jalankan saat pertama kali dimuat dan set interval
+        loadData();
+        setInterval(loadData, 5000); 
+    </script>
+</body>
+</html>
